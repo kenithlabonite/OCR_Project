@@ -84,7 +84,11 @@ namespace Project_OLMS.Services
             // Keep the model chain short so a bad or unavailable model does not add
             // multiple minutes of empty retries before generation starts.
             var candidateModels = new List<string> { _primaryModelId };
-            if (!candidateModels.Contains("gemini-2.5-flash")) candidateModels.Add("gemini-2.5-flash");
+            foreach (var fallbackModel in new[] { "gemini-2.5-flash-lite", "gemini-2.5-flash" })
+            {
+                if (!candidateModels.Contains(fallbackModel, StringComparer.OrdinalIgnoreCase))
+                    candidateModels.Add(fallbackModel);
+            }
 
             var partsList = new List<object>
             {
@@ -126,7 +130,7 @@ namespace Project_OLMS.Services
             foreach (var modelId in candidateModels)
             {
                 var url = $"https://generativelanguage.googleapis.com/v1beta/models/{modelId}:generateContent?key={_apiKey}";
-                const int maxAttemptsPerModel = 1;
+                const int maxAttemptsPerModel = 3;
 
                 for (int attempt = 1; attempt <= maxAttemptsPerModel; attempt++)
                 {
@@ -138,7 +142,7 @@ namespace Project_OLMS.Services
                             modelId, attempt, maxAttemptsPerModel, jsonPayload.Length / 1024.0);
 
                         using var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-                        var response = await _httpClient.PostAsync(url, content);
+                        using var response = await _httpClient.PostAsync(url, content);
                         sw.Stop();
 
                         _logger.LogInformation("[GeminiService] Gemini API [{Model}] responded in {Elapsed:F1}s with HTTP {StatusCode}.", 

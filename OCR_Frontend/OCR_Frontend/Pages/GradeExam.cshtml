@@ -86,6 +86,7 @@
                             <small class="d-block mt-1" style="font-size: 0.75rem; color: #94a3b8;">
                                 Supports JPEG, PNG, or camera photos. Multi-page tests are evaluated automatically.
                             </small>
+                            <ul id="selectedAnswerSheetFiles" class="list-unstyled mb-0 mt-2" aria-live="polite"></ul>
                         </div>
 
                         <button type="submit" class="btn fw-semibold d-inline-flex align-items-center justify-content-center gap-2 w-100 btn-cc-blue" style="background-color: #eff6ff; color: #2563eb; border: 1.5px solid #93c5fd; border-radius: 8px; font-size: 0.82rem; letter-spacing: 0.03em; transition: all 0.2s ease; height: 44px;">
@@ -93,6 +94,7 @@
                         </button>
                     </form>
                 </div>
+
                 <div style="height: 3px; background: linear-gradient(90deg, #2563eb, #60a5fa); border-radius: 0 0 0.375rem 0.375rem;"></div>
             </div>
 
@@ -250,3 +252,39 @@
     </div>
 
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const fileInput = document.getElementById('StudentAnswerSheets');
+            const fileList = document.getElementById('selectedAnswerSheetFiles');
+
+            if (!fileInput || !fileList) return;
+
+            fileInput.addEventListener('change', function () {
+                fileList.replaceChildren();
+
+                Array.from(fileInput.files)
+                    .sort(function (first, second) {
+                        return first.name.localeCompare(second.name, undefined, {
+                            numeric: true,
+                            sensitivity: 'base'
+                        });
+                    })
+                    .forEach(function (file) {
+                        const item = document.createElement('li');
+                        item.className = 'small text-muted text-break d-flex align-items-start gap-2';
+
+                        const icon = document.createElement('i');
+                        icon.className = 'bi bi-file-earmark-image flex-shrink-0';
+
+                        const name = document.createElement('span');
+                        name.textContent = file.name;
+
+                        item.append(icon, name);
+                        fileList.appendChild(item);
+                    });
+            });
+        });
+    </script>
+}
