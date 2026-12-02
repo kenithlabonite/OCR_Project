@@ -7,7 +7,7 @@ namespace Project_OLMS.Models
     /// </summary>
     public class QuestionItem
     {
-        /// <summary>Question number, 1–10.</summary>
+        /// <summary>Question number, 1–50.</summary>
         public int Number { get; set; }
 
         /// <summary>The question text.</summary>
@@ -29,6 +29,9 @@ namespace Project_OLMS.Models
         /// The letter of the correct choice: "A", "B", "C", or "D".
         /// </summary>
         public string CorrectAnswer { get; set; } = string.Empty;
+
+        /// <summary>The difficulty or cognitive level assigned from the TOS, if provided.</summary>
+        public string DifficultyLevel { get; set; } = string.Empty;
 
         /// <summary>
         /// A brief explanation of why the correct answer is right.

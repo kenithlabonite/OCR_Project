@@ -130,6 +130,10 @@ namespace Project_OLMS.Models.DTO
     {
         /// <summary>The batch title used to locate all related documents.</summary>
         public string BatchTitle { get; set; } = string.Empty;
+
+        /// <summary>The number of questions to generate (1–50).</summary>
+        [Range(1, 50, ErrorMessage = "QuestionCount must be between 1 and 50.")]
+        public int QuestionCount { get; set; } = 10;
     }
 
     /// <summary>
@@ -149,7 +153,7 @@ namespace Project_OLMS.Models.DTO
         /// <summary>UTC timestamp when the exam was generated.</summary>
         public DateTime GeneratedAt { get; set; }
 
-        /// <summary>The 10 multiple-choice questions with answer keys.</summary>
+        /// <summary>The generated multiple-choice questions with answer keys.</summary>
         public List<Models.QuestionItem> Questions { get; set; } = new();
     }
 

@@ -21,6 +21,8 @@ namespace Project_OLMS.Controllers
         IGeminiService geminiService,
         IAuditLogService auditLogService) : ControllerBase
     {
+        private const long MaxTosFileSizeBytes = 100 * 1024 * 1024;
+
         private static readonly JsonSerializerOptions _jsonOptions = new()
         {
             PropertyNameCaseInsensitive = true
@@ -31,12 +33,15 @@ namespace Project_OLMS.Controllers
         /// <summary>
         /// POST api/exam/generate/{documentId}
         /// Reads the stored PDF for the given document, calls Gemini to generate
-        /// a 10-item multiple-choice questionnaire, persists the result, and
+        /// the requested number of multiple-choice questions, persists the result, and
         /// returns it to the caller.
         /// </summary>
         [HttpPost("generate/{documentId:int}")]
-        public async Task<IActionResult> Generate(int documentId)
+        public async Task<IActionResult> Generate(int documentId, [FromQuery] int questionCount = 10)
         {
+            if (questionCount < 1 || questionCount > 50)
+                return BadRequest(new { message = "QuestionCount must be between 1 and 50." });
+
             // ── Verify document exists ────────────────────────────────────
             var document = await context.Documents
                 .AsNoTracking()
@@ -62,7 +67,7 @@ namespace Project_OLMS.Controllers
             byte[] pdfBytes = await System.IO.File.ReadAllBytesAsync(document.StoredFilePath);
 
             // ── Call Gemini ───────────────────────────────────────────────
-            var (questions, errorDetail) = await geminiService.GenerateExamAsync(pdfBytes, document.FileName);
+            var (questions, errorDetail) = await geminiService.GenerateExamAsync(pdfBytes, document.FileName, questionCount);
 
             if (questions == null || questions.Count == 0)
                 return StatusCode(502, new
@@ -101,10 +106,40 @@ namespace Project_OLMS.Controllers
         /// <summary>
         /// POST api/exam/generate-by-title
         /// Receives a batch title, finds all documents sharing that title,
-        /// reads their PDFs, and generates one 10-item exam covering all of them.
+        /// reads their PDFs, and generates an exam with the requested number of questions.
         /// </summary>
         [HttpPost("generate-by-title")]
         public async Task<IActionResult> GenerateByTitle([FromBody] GenerateByTitleRequest request)
+        {
+            return await GenerateByTitleAsync(request, null, null);
+        }
+
+        [HttpPost("generate-by-title-with-tos")]
+        [Consumes("multipart/form-data")]
+        [RequestSizeLimit(MaxTosFileSizeBytes + 1024 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MaxTosFileSizeBytes + 1024 * 1024)]
+        public async Task<IActionResult> GenerateByTitleWithTos(
+            [FromForm] GenerateByTitleRequest request,
+            [FromForm] IFormFile? tosFile)
+        {
+            if (tosFile == null || tosFile.Length == 0)
+                return BadRequest(new { message = "A Table of Specifications PDF is required." });
+
+            if (!string.Equals(tosFile.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { message = "The Table of Specifications must be a PDF file." });
+
+            if (tosFile.Length > MaxTosFileSizeBytes)
+                return BadRequest(new { message = "The TOS PDF cannot exceed 100 MB." });
+
+            await using var stream = new MemoryStream();
+            await tosFile.CopyToAsync(stream);
+            byte[] tosPdfBytes = stream.ToArray();
+
+            return await GenerateByTitleAsync(request, tosPdfBytes, tosFile?.FileName);
+        }
+
+        private async Task<IActionResult> GenerateByTitleAsync(
+            GenerateByTitleRequest request, byte[]? tosPdfBytes, string? tosFileName)
         {
             if (string.IsNullOrWhiteSpace(request?.BatchTitle))
                 return BadRequest(new { message = "BatchTitle is required." });
@@ -115,9 +150,11 @@ namespace Project_OLMS.Controllers
                 .Where(d => (d.BatchTitle != null && d.BatchTitle == request.BatchTitle)
                             || (d.BatchTitle == null && d.FileName == request.BatchTitle));
 
-            if (!IsCurrentUserAdmin())
+            bool isAdmin = IsCurrentUserAdmin();
+            string? currentUserId = null;
+            if (!isAdmin)
             {
-                var currentUserId = GetCurrentUserId();
+                currentUserId = GetCurrentUserId();
                 if (string.IsNullOrEmpty(currentUserId))
                 {
                     return Unauthorized(new { message = "Authentication required." });
@@ -142,8 +179,9 @@ namespace Project_OLMS.Controllers
                 batch.Add((bytes, doc.FileName));
             }
 
-            // Call Gemini with all PDFs
-            var (questions, errorDetail) = await geminiService.GenerateExamFromBatchAsync(batch, request.BatchTitle);
+            // Call Gemini with the lessons and, when present, their TOS
+            var (questions, errorDetail) = await geminiService.GenerateExamFromBatchAsync(
+                batch, request.BatchTitle, request.QuestionCount, tosPdfBytes, tosFileName);
 
             if (questions == null || questions.Count == 0)
                 return StatusCode(502, new
@@ -298,6 +336,8 @@ namespace Project_OLMS.Controllers
                                 {
                                     questionCol.Spacing(5);
                                     questionCol.Item().Text($"Q{q.Number}: {q.QuestionText}").SemiBold().FontSize(12);
+                                    if (!string.IsNullOrWhiteSpace(q.DifficultyLevel))
+                                        questionCol.Item().Text($"Difficulty: {q.DifficultyLevel}").FontSize(9).FontColor(Colors.Grey.Darken1);
 
                                     var optionsList = new[]
                                     {

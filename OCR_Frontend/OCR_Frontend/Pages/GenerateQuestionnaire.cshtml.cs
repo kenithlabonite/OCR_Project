@@ -2,13 +2,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
-using System.Text.Json;
+using System.Globalization;
 
 namespace OCR_Frontend.Pages
 {
+    [RequestSizeLimit(110 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 110 * 1024 * 1024)]
     public class GenerateQuestionnaireModel : PageModel
     {
+        private const long MaxTosFileSizeBytes = 100 * 1024 * 1024;
         private readonly IHttpClientFactory _httpClientFactory;
 
         public GenerateQuestionnaireModel(IHttpClientFactory httpClientFactory)
@@ -21,6 +23,12 @@ namespace OCR_Frontend.Pages
 
         [BindProperty(SupportsGet = true)]
         public string SelectedBatchTitle { get; set; } = string.Empty;
+
+        [BindProperty]
+        public int QuestionCount { get; set; } = 10;
+
+        [BindProperty]
+        public IFormFile? TosFile { get; set; }
 
         public string? SuccessMessage { get; set; }
         public string? ErrorMessage { get; set; }
@@ -89,17 +97,44 @@ namespace OCR_Frontend.Pages
                 return Page();
             }
 
+            if (QuestionCount < 1 || QuestionCount > 50)
+            {
+                ErrorMessage = "Choose a question count between 1 and 50.";
+                return Page();
+            }
+
+            var tosFile = TosFile;
+            if (tosFile == null || tosFile.Length == 0)
+            {
+                ErrorMessage = "Please upload a Table of Specifications PDF.";
+                return Page();
+            }
+
+            if (!string.Equals(tosFile.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                ErrorMessage = "The Table of Specifications must be a PDF file.";
+                return Page();
+            }
+
+            if (tosFile.Length > MaxTosFileSizeBytes)
+            {
+                ErrorMessage = "The TOS PDF cannot exceed 100 MB.";
+                return Page();
+            }
+
             IsGenerating = true;
 
-            var payload = new { BatchTitle = SelectedBatchTitle };
-            var jsonContent = new StringContent(
-                JsonSerializer.Serialize(payload),
-                Encoding.UTF8,
-                "application/json");
+            using var content = new MultipartFormDataContent();
+            content.Add(new StringContent(SelectedBatchTitle), "BatchTitle");
+            content.Add(new StringContent(QuestionCount.ToString(CultureInfo.InvariantCulture)), "QuestionCount");
+
+            var tosContent = new StreamContent(tosFile.OpenReadStream());
+            tosContent.Headers.ContentType = new MediaTypeHeaderValue(tosFile.ContentType);
+            content.Add(tosContent, "tosFile", tosFile.FileName);
 
             try
             {
-                var response = await client.PostAsync("/api/exam/generate-by-title", jsonContent);
+                var response = await client.PostAsync("/api/exam/generate-by-title-with-tos", content);
 
                 if (response.IsSuccessStatusCode)
                 {

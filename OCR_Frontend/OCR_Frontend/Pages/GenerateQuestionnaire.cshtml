@@ -37,7 +37,7 @@
                         Generate AI Questionnaire
                     </p>
                     <p class="mb-0" style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.07em;">
-                        Automated 10-Item Multiple Choice Exam &middot; Multi-Lesson Ingestion
+                        1–50 Item Multiple-Choice Exam &middot; Multi-Lesson Ingestion
                     </p>
                 </div>
             </div>
@@ -75,7 +75,7 @@
 
                     @if (Model.BatchTitles.Any())
                     {
-                        <form method="post" id="generateForm">
+                        <form method="post" enctype="multipart/form-data" id="generateForm">
                             <div class="form-floating mb-3">
                                 <select asp-for="SelectedBatchTitle" id="SelectedBatchTitle" class="form-select" style="border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.85rem;" required>
                                     <option value="">-- SELECT TOPIC / QUARTER TITLE --</option>
@@ -89,6 +89,23 @@
                                 </select>
                                 <label for="SelectedBatchTitle" style="font-size: 0.82rem; color: #64748b;">
                                     <i class="bi bi-journal-bookmark-fill me-1"></i> Target Course Topic
+                                </label>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="TosFile" class="form-label" style="font-size: 0.72rem; font-weight: 600; color: #64748b; letter-spacing: 0.04em; text-transform: uppercase;">
+                                    <i class="bi bi-table me-1"></i> Table of Specifications <span class="text-danger">*</span>
+                                </label>
+                                <input asp-for="TosFile" type="file" id="TosFile" class="form-control" accept=".pdf,application/pdf" required style="border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.85rem;" />
+                                <small class="d-block mt-1" style="font-size: 0.75rem; color: #94a3b8;">
+                                    Required: PDF only, maximum 100 MB. The TOS is used for this exam only; its topic and difficulty proportions will be scaled to the selected number of questions.
+                                </small>
+                            </div>
+
+                            <div class="form-floating mb-3">
+                                <input asp-for="QuestionCount" type="number" id="QuestionCount" class="form-control" min="1" max="50" step="1" required style="border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.85rem;" />
+                                <label for="QuestionCount" style="font-size: 0.82rem; color: #64748b;">
+                                    <i class="bi bi-list-ol me-1"></i> Number of Questions (1–50)
                                 </label>
                             </div>
 
@@ -125,7 +142,7 @@
                                 <span class="visually-hidden">Loading...</span>
                             </div>
                             <p class="mt-2 mb-0" style="font-size: 0.80rem; color: #64748b;">
-                                Generating a 10-item exam from the selected lesson batch. Please wait...
+                                Generating your exam from the selected lesson batch. Please wait...
                             </p>
                         </div>
                     }
@@ -159,6 +176,8 @@
         const btnSubmit  = document.getElementById('btnSubmit');
         const btnText    = document.getElementById('btnText');
         const loader     = document.getElementById('loadingIndicator');
+        const questionCountInput = document.getElementById('QuestionCount');
+        let submissionInProgress = false;
 
         function updatePreview() {
             const val = selectEl ? selectEl.value.trim().toLowerCase() : '';
@@ -198,7 +217,22 @@
             }
 
             if (formEl) {
-                formEl.addEventListener('submit', function () {
+                if (questionCountInput && btnText) {
+                    questionCountInput.addEventListener('input', function () {
+                        const count = Number.parseInt(questionCountInput.value, 10);
+                        btnText.textContent = Number.isInteger(count) && count >= 1 && count <= 50
+                            ? 'Generate ' + count + '-Item Questionnaire'
+                            : 'Generate Questionnaire';
+                    });
+                }
+
+                formEl.addEventListener('submit', function (event) {
+                    if (submissionInProgress) {
+                        event.preventDefault();
+                        return;
+                    }
+
+                    submissionInProgress = true;
                     if (btnSubmit) {
                         btnSubmit.disabled = true;
                         btnSubmit.style.opacity = '0.7';

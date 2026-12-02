@@ -127,9 +127,17 @@
                             {
                                 <div class="p-3 bg-white rounded" style="border: 1px solid #e2e8f0;">
                                     <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                        <p class="fw-bold mb-0" style="font-size: 0.88rem; color: #1e293b;">
+                                        <div>
+                                            <p class="fw-bold mb-0" style="font-size: 0.88rem; color: #1e293b;">
                                             <span class="text-muted me-1">@q.Number.</span> @q.QuestionText
-                                        </p>
+                                            </p>
+                                            @if (!string.IsNullOrWhiteSpace(q.DifficultyLevel))
+                                            {
+                                                <span class="badge mt-1" style="background-color: #fdf4ff; color: #9333ea; border: 1px solid #d8b4fe;">
+                                                    @q.DifficultyLevel
+                                                </span>
+                                            }
+                                        </div>
                                         <span class="badge fw-semibold flex-shrink-0" style="background-color: #f0fdf4; color: #16a34a; border: 1px solid #86efac; font-size: 0.68rem; border-radius: 20px; padding: 2px 8px;">
                                             KEY: @q.CorrectAnswer
                                         </span>

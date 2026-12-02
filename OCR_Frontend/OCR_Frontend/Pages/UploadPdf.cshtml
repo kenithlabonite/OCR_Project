@@ -83,6 +83,7 @@
                             <small class="d-block mt-1" style="font-size: 0.75rem; color: #94a3b8;">
                                 Maximum 100 MB per file. Multiple files can be grouped under the same batch title.
                             </small>
+                            <ul id="selectedPdfFiles" class="list-unstyled mb-0 mt-2" aria-live="polite"></ul>
                             <!-- Client-side file size error -->
                             <div id="fileSizeError" class="d-none d-flex align-items-center gap-2 p-3 rounded mt-2" style="background-color: #fff1f2; border: 1.5px solid #fda4af; color: #e11d48; font-size: 0.82rem;">
                                 <i class="bi bi-exclamation-triangle-fill"></i>
@@ -174,6 +175,35 @@
 <script>
     const MAX_FILE_SIZE_MB = 100;
     const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+    let uploadInProgress = false;
+
+    const pdfInput = document.getElementById('PdfFiles');
+    const pdfFileList = document.getElementById('selectedPdfFiles');
+
+    pdfInput.addEventListener('change', function () {
+        pdfFileList.replaceChildren();
+
+        Array.from(pdfInput.files)
+            .sort(function (first, second) {
+                return first.name.localeCompare(second.name, undefined, {
+                    numeric: true,
+                    sensitivity: 'base'
+                });
+            })
+            .forEach(function (file) {
+                const item = document.createElement('li');
+                item.className = 'small text-muted text-break d-flex align-items-start gap-2';
+
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-file-earmark-pdf flex-shrink-0';
+
+                const name = document.createElement('span');
+                name.textContent = file.name;
+
+                item.append(icon, name);
+                pdfFileList.appendChild(item);
+            });
+    });
 
     function validateFiles(input) {
         const errorBox = document.getElementById('fileSizeError');
@@ -197,14 +227,21 @@
         } else {
             errorBox.classList.add('d-none');
             errorMsg.textContent = '';
-            submitBtn.disabled = false;
-            submitBtn.style.opacity = '1';
-            submitBtn.style.cursor = 'pointer';
+            if (!uploadInProgress) {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '1';
+                submitBtn.style.cursor = 'pointer';
+            }
         }
     }
 
     // Safety net: also block form submission if validation is bypassed
     document.getElementById('uploadForm').addEventListener('submit', function (e) {
+        if (uploadInProgress) {
+            e.preventDefault();
+            return;
+        }
+
         const input = document.getElementById('PdfFiles');
         const oversized = [];
 
@@ -221,6 +258,15 @@
             const errorMsg = document.getElementById('fileSizeErrorMsg');
             errorMsg.textContent = 'Upload blocked. The following file(s) exceed the ' + MAX_FILE_SIZE_MB + ' MB limit: ' + oversized.join(', ') + '.';
             errorBox.classList.remove('d-none');
+            return;
         }
+
+        uploadInProgress = true;
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+        submitBtn.setAttribute('aria-busy', 'true');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Uploading &amp; Analyzing...';
+        submitBtn.style.opacity = '0.65';
+        submitBtn.style.cursor = 'not-allowed';
     });
 </script>

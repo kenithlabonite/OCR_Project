@@ -131,6 +131,7 @@ namespace OCR_Frontend.Pages
             public string OptionC { get; set; } = string.Empty;
             public string OptionD { get; set; } = string.Empty;
             public string CorrectAnswer { get; set; } = string.Empty;
+            public string DifficultyLevel { get; set; } = string.Empty;
             public string Explanation { get; set; } = string.Empty;
         }
     }

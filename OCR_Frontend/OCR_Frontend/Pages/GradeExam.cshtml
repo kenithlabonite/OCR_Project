@@ -69,7 +69,7 @@
                         <i class="bi bi-cloud-arrow-up-fill me-1"></i> Upload Answer Sheet
                     </p>
 
-                    <form method="post" enctype="multipart/form-data">
+                    <form method="post" enctype="multipart/form-data" id="gradeForm">
                         <div class="form-floating mb-3">
                             <input asp-for="StudentName" type="text" id="StudentName" class="form-control" placeholder="Juan dela Cruz" autocomplete="off" style="border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 0.85rem;" />
                             <label for="StudentName" style="font-size: 0.82rem; color: #64748b;">
@@ -89,7 +89,7 @@
                             <ul id="selectedAnswerSheetFiles" class="list-unstyled mb-0 mt-2" aria-live="polite"></ul>
                         </div>
 
-                        <button type="submit" class="btn fw-semibold d-inline-flex align-items-center justify-content-center gap-2 w-100 btn-cc-blue" style="background-color: #eff6ff; color: #2563eb; border: 1.5px solid #93c5fd; border-radius: 8px; font-size: 0.82rem; letter-spacing: 0.03em; transition: all 0.2s ease; height: 44px;">
+                        <button type="submit" id="gradeSubmitBtn" class="btn fw-semibold d-inline-flex align-items-center justify-content-center gap-2 w-100 btn-cc-blue" style="background-color: #eff6ff; color: #2563eb; border: 1.5px solid #93c5fd; border-radius: 8px; font-size: 0.82rem; letter-spacing: 0.03em; transition: all 0.2s ease; height: 44px;">
                             <i class="bi bi-robot" style="font-size: 0.95rem;"></i> Scan &amp; Evaluate Answers
                         </button>
                     </form>
@@ -256,6 +256,24 @@
 @section Scripts {
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('gradeForm');
+            const submitBtn = document.getElementById('gradeSubmitBtn');
+            let submissionInProgress = false;
+
+            form.addEventListener('submit', function (event) {
+                if (submissionInProgress) {
+                    event.preventDefault();
+                    return;
+                }
+
+                submissionInProgress = true;
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Scanning &amp; Evaluating...';
+                submitBtn.style.opacity = '0.65';
+                submitBtn.style.cursor = 'not-allowed';
+            });
+
             const fileInput = document.getElementById('StudentAnswerSheets');
             const fileList = document.getElementById('selectedAnswerSheetFiles');
 
